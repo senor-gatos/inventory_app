@@ -76,9 +76,16 @@ class ProductCard extends ConsumerWidget {
                                 fontWeight: FontWeight.bold,
                               ),
                         ),
-                      if (daysLeft != null)
+                          if (daysLeft != null)
                         _ExpiryBadge(daysLeft: daysLeft, alertDays: alertDays),
                     ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Added ${_fmtShort(product.createdAt)}, ${product.createdAt.year}',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
                   ),
                 ],
               ),
@@ -95,6 +102,11 @@ class ProductCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+String _fmtShort(DateTime d) {
+  const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return '${m[d.month - 1]} ${d.day}';
 }
 
 class _ExpiryBadge extends StatelessWidget {
@@ -120,6 +132,7 @@ class _ExpiryBadge extends StatelessWidget {
     } else {
       color = Theme.of(context).colorScheme.outline;
       label = 'Exp ${_fmtShort(DateTime.now().add(Duration(days: daysLeft)))}';
+
     }
 
     return Container(
@@ -136,8 +149,4 @@ class _ExpiryBadge extends StatelessWidget {
     );
   }
 
-  static String _fmtShort(DateTime d) {
-    const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return '${m[d.month - 1]} ${d.day}';
-  }
 }
