@@ -5,7 +5,7 @@ A personal Flutter inventory tracker. Scan barcodes or enter products manually, 
 ## Features
 
 ### Inventory
-- **Barcode scanning** — scan a product and auto-fill name + category via Open Food Facts API
+- **Barcode scanning** — scan a product and auto-fill name + category via a four-API fallback chain (Open Food Facts → Open Beauty Facts → Open Products Facts → UPC Item DB)
 - **Manual entry** — add any product by hand with full field control
 - **Per-product thresholds** — set individual low-stock limits per item
 - **Low-stock alerts** — in-app highlight (orange/red card), push notification, and Shopping List screen
@@ -43,7 +43,7 @@ A personal Flutter inventory tracker. Scan barcodes or enter products manually, 
 | Navigation | `go_router` |
 | Barcode scanning | `mobile_scanner` |
 | Push notifications | `flutter_local_notifications` |
-| Product lookup | Open Food Facts REST API (`http`) |
+| Product lookup | Open Food Facts · Open Beauty Facts · Open Products Facts · UPC Item DB (`http`) |
 | File sharing | `share_plus` |
 | File picking | `file_picker` |
 | CSV parsing | `csv` |
@@ -87,7 +87,7 @@ lib/
 │   ├── router/
 │   │   └── app_router.dart            # GoRouter routes + AppShell (bottom nav)
 │   ├── services/
-│   │   ├── product_lookup_service.dart # Open Food Facts HTTP lookup → ProductDraft
+│   │   ├── product_lookup_service.dart # 4-API fallback lookup → ProductDraft
 │   │   ├── data_transfer_service.dart  # CSV export/import, DB backup/restore
 │   │   └── expiry_service.dart         # daysUntil helper + checkAndNotify on launch
 │   └── theme/
@@ -125,8 +125,13 @@ lib/
 ### Adding a product via barcode
 1. Tap **+** → AddEditProductScreen opens in add mode
 2. Tap the scan button → camera opens (`mobile_scanner`)
-3. Barcode detected → `ProductLookupService.lookup(barcode)` calls Open Food Facts
-4. On success: name + category pre-filled; on failure: "not found" snackbar, manual entry
+3. Barcode detected → `ProductLookupService.lookup(barcode)` tries four APIs in order:
+   - **Open Food Facts** — food, drinks, groceries
+   - **Open Beauty Facts** — cosmetics, personal care, shampoo
+   - **Open Products Facts** — cleaning & household goods
+   - **UPC Item DB** (trial, 100 req/day) — electronics, office, everything else
+4. First API to return a result wins; name + category pre-filled
+5. If all four miss → "not found" snackbar, manual entry
 5. Set quantity, threshold, unit, optional expiry date → **Add product**
 
 ### Low-stock alert
@@ -162,7 +167,7 @@ flutter test
 | Test file | What it covers |
 |---|---|
 | `test/database/dao_test.dart` | DAO CRUD, streams, barcode/name lookup, expirationDate + purchasedAt persistence |
-| `test/services/product_lookup_service_test.dart` | HTTP response parsing, brand fallback, category keyword mapping |
+| `test/services/product_lookup_service_test.dart` | 4-API fallback chain, short-circuit on first hit, UPC Item DB parsing, expanded keyword mapping |
 | `test/services/data_transfer_service_test.dart` | CSV build format, import deduplication logic |
 | `test/services/expiry_service_test.dart` | daysUntil, ExpiryAlertDaysNotifier, expiry window filtering, updateAfterPurchase |
 | `test/providers/low_stock_test.dart` | Low-stock filtering (quantity ≤ threshold) |
