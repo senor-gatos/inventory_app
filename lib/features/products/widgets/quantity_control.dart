@@ -27,9 +27,20 @@ class QuantityControl extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text(
-            '${product.quantity}',
-            style: Theme.of(context).textTheme.titleMedium,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${product.quantity}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Text(
+                product.unit,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+              ),
+            ],
           ),
         ),
         IconButton.filled(

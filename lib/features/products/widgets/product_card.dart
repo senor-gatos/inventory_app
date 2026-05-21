@@ -66,8 +66,6 @@ class ProductCard extends ConsumerWidget {
                         padding: EdgeInsets.zero,
                         visualDensity: VisualDensity.compact,
                       ),
-                      Text(product.unit,
-                          style: Theme.of(context).textTheme.bodySmall),
                       if (_isLowStock)
                         Text(
                           'Low (min ${product.threshold})',
