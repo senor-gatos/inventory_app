@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/services/data_transfer_service.dart';
+import '../../../core/theme/theme_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -11,11 +12,20 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final db = ref.read(appDatabaseProvider);
     final transfer = DataTransferService(db);
+    final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
+          _SectionHeader('Appearance'),
+          SwitchListTile(
+            secondary: const Icon(Icons.dark_mode_outlined),
+            title: const Text('Dark mode'),
+            value: isDark,
+            onChanged: (_) => ref.read(themeModeProvider.notifier).toggle(),
+          ),
+          const Divider(),
           _SectionHeader('Categories'),
           ListTile(
             leading: const Icon(Icons.label_outline),

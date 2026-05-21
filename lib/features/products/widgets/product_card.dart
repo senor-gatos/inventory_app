@@ -18,8 +18,9 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Card(
-      color: _isLowStock ? kLowStockBg : null,
+      color: _isLowStock ? (isDark ? kLowStockBgDark : kLowStockBg) : null,
       shape: _isLowStock
           ? RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -58,18 +59,17 @@ class ProductCard extends StatelessWidget {
                         visualDensity: VisualDensity.compact,
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        product.unit,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      Text(product.unit,
+                          style: Theme.of(context).textTheme.bodySmall),
                       if (_isLowStock) ...[
                         const SizedBox(width: 6),
                         Text(
                           'Low (min ${product.threshold})',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: kLowStockBorder,
-                                fontWeight: FontWeight.bold,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: kLowStockBorder,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                         ),
                       ],
                     ],
