@@ -154,17 +154,17 @@ class ShoppingListScreen extends ConsumerWidget {
 
 Future<void> _showBoughtDialog(
     BuildContext context, WidgetRef ref, Product product) async {
-  final ctrl =
-      TextEditingController(text: (product.threshold + 1).toString());
-  final newQty = await showDialog<int>(
+  final ctrl = TextEditingController(text: '1');
+  final purchased = await showDialog<int>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text('Bought — ${product.name}'),
       content: TextField(
         controller: ctrl,
         decoration: InputDecoration(
-          labelText: 'New quantity',
+          labelText: 'How many did you buy?',
           suffixText: product.unit,
+          helperText: 'Currently have ${product.quantity} ${product.unit}',
         ),
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -177,15 +177,15 @@ Future<void> _showBoughtDialog(
             child: const Text('Cancel')),
         FilledButton(
           onPressed: () =>
-              Navigator.of(ctx).pop(int.tryParse(ctrl.text) ?? product.threshold + 1),
-          child: const Text('Update'),
+              Navigator.of(ctx).pop(int.tryParse(ctrl.text) ?? 1),
+          child: const Text('Add'),
         ),
       ],
     ),
   );
-  if (newQty == null) return;
+  if (purchased == null || purchased <= 0) return;
   final db = ref.read(appDatabaseProvider);
-  await db.productsDao.updateAfterPurchase(product.id, newQty);
+  await db.productsDao.updateAfterPurchase(product.id, product.quantity + purchased);
 }
 
 // ── Widgets ───────────────────────────────────────────────────────────────────
