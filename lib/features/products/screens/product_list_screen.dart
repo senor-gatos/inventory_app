@@ -81,7 +81,7 @@ class ProductListScreen extends ConsumerWidget {
                 .toList();
           }
 
-          _applySort(filtered, sort);
+          applySort(filtered, sort);
 
           if (filtered.isEmpty) {
             return Center(
@@ -115,26 +115,6 @@ class ProductListScreen extends ConsumerWidget {
         },
       ),
     );
-  }
-
-  void _applySort(List<Product> list, SortOption sort) {
-    list.sort((a, b) {
-      switch (sort) {
-        case SortOption.lowStockFirst:
-          final aLow = a.quantity <= a.threshold ? 0 : 1;
-          final bLow = b.quantity <= b.threshold ? 0 : 1;
-          if (aLow != bLow) return aLow - bLow;
-          return a.name.compareTo(b.name);
-        case SortOption.nameAsc:
-          return a.name.compareTo(b.name);
-        case SortOption.nameDesc:
-          return b.name.compareTo(a.name);
-        case SortOption.qtyAsc:
-          return a.quantity.compareTo(b.quantity);
-        case SortOption.qtyDesc:
-          return b.quantity.compareTo(a.quantity);
-      }
-    });
   }
 
   void _showSortSheet(
@@ -182,12 +162,7 @@ class _GroupedList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Build ordered sections preserving the already-sorted product order
-    final sections = <String, List<Product>>{};
-    for (final p in products) {
-      final cat = catMap[p.categoryId] ?? 'Other';
-      (sections[cat] ??= []).add(p);
-    }
+    final sections = groupByCategory(products, catMap);
 
     final items = <Object>[]; // String = header, Product = card
     for (final entry in sections.entries) {
