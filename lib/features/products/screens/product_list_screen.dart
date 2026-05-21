@@ -121,6 +121,7 @@ class ProductListScreen extends ConsumerWidget {
       BuildContext context, WidgetRef ref, SortOption sort, GroupBy groupBy) {
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       builder: (_) => _SortGroupSheet(sort: sort, groupBy: groupBy, ref: ref),
     );
   }
