@@ -1,6 +1,6 @@
 # Inventory App
 
-A personal Flutter inventory tracker. Scan barcodes or enter products manually, track stock levels, and get alerted when items run low.
+A personal Flutter inventory tracker. Scan barcodes or enter products manually, track stock levels, and get alerted when items run low or are approaching expiry.
 
 ## Features
 
@@ -13,10 +13,17 @@ A personal Flutter inventory tracker. Scan barcodes or enter products manually, 
 - **Swipe to delete** — swipe a card left to delete with confirmation
 - **Sort & Group** — sort by low-stock first / name / quantity; optionally group by category
 - **Dark mode** — toggle in Settings, persisted across restarts
+- **Expiration dates** — optional per-product expiry date set via date picker
+- **Date tracking** — Date added (automatic) and Last purchased (stamped when Bought is tapped) shown in the edit form
+
+### Expiry Alerts
+- **Card badge** — expiry badge on every card that has a date: red (expired/today), orange (within alert window), grey (further out)
+- **Push notification** — fires on app launch for any product expiring within your alert window
+- **Configurable window** — Settings → Notifications → Expiry alert: 3 / 7 / **14** / 30 days (default 14)
 
 ### Shopping List
 - **Auto-populated** — all inventory items below their threshold appear automatically
-- **Bought** — tap Bought, enter new quantity; item disappears from the list when restocked
+- **Bought** — tap Bought, enter new quantity; item disappears from the list and Last purchased date is stamped
 - **Exclude / Restore** — snooze items you'll buy later; restore them from the collapsible Excluded section
 - **Add manually** — add one-off items not in inventory (e.g. "birthday candles")
 - **Share** — send the active shopping list as plain text via email, iMessage, WhatsApp, etc.
@@ -63,26 +70,28 @@ flutter run
 
 ```
 lib/
-├── main.dart                          # Entry point — seeds default categories, wires ProviderScope
+├── main.dart                          # Entry point — seeds categories, checks expiry on launch
 ├── core/
 │   ├── database/
-│   │   ├── app_database.dart          # Drift @DriftDatabase — registers tables & DAOs
+│   │   ├── app_database.dart          # Drift @DriftDatabase, schema v2 migration
 │   │   ├── database_provider.dart     # Riverpod keepAlive provider for AppDatabase
 │   │   ├── tables/
-│   │   │   ├── categories_table.dart  # Category schema (id, name, color, icon, isDefault)
-│   │   │   └── products_table.dart    # Product schema (id, name, barcode, qty, threshold…)
+│   │   │   ├── categories_table.dart  # id, name, colorValue, iconCode, isDefault
+│   │   │   └── products_table.dart    # id, name, barcode, categoryId, qty, threshold,
+│   │   │                              # unit, expirationDate, purchasedAt, createdAt, updatedAt
 │   │   └── daos/
 │   │       ├── categories_dao.dart    # CRUD + watch stream for categories
-│   │       └── products_dao.dart      # CRUD + watch stream + dedup helpers for products
+│   │       └── products_dao.dart      # CRUD + watch stream + updateAfterPurchase
 │   ├── notifications/
-│   │   └── notification_service.dart  # flutter_local_notifications init + low-stock alert
+│   │   └── notification_service.dart  # Low-stock (ch: low_stock) + expiry (ch: expiry) alerts
 │   ├── router/
 │   │   └── app_router.dart            # GoRouter routes + AppShell (bottom nav)
 │   ├── services/
 │   │   ├── product_lookup_service.dart # Open Food Facts HTTP lookup → ProductDraft
-│   │   └── data_transfer_service.dart  # CSV export/import, DB backup/restore
+│   │   ├── data_transfer_service.dart  # CSV export/import, DB backup/restore
+│   │   └── expiry_service.dart         # daysUntil helper + checkAndNotify on launch
 │   └── theme/
-│       ├── app_theme.dart             # Material 3 colour scheme, light + dark
+│       ├── app_theme.dart             # Material 3 color scheme, light + dark
 │       └── theme_provider.dart        # ThemeModeNotifier — persisted dark/light toggle
 └── features/
     ├── products/
@@ -90,12 +99,12 @@ lib/
     │   │   ├── products_provider.dart      # StreamProvider watching all products
     │   │   ├── categories_provider.dart    # StreamProvider watching all categories
     │   │   ├── filter_providers.dart       # Selected category + search query state
-    │   │   └── sort_provider.dart          # SortOption, GroupBy + applySort/groupByCategory helpers
+    │   │   └── sort_provider.dart          # SortOption, GroupBy, applySort, groupByCategory
     │   ├── screens/
     │   │   ├── product_list_screen.dart    # Main list: search, filter, sort/group, swipe-delete
-    │   │   └── add_edit_product_screen.dart # Add/edit form with barcode scanner
+    │   │   └── add_edit_product_screen.dart # Form with barcode scan + expiry date picker
     │   └── widgets/
-    │       ├── product_card.dart           # Card with low-stock highlight + edit button
+    │       ├── product_card.dart           # Low-stock highlight + expiry badge + edit button
     │       ├── category_filter_bar.dart    # Horizontal filter chip row
     │       └── quantity_control.dart       # +/− inline quantity widget
     ├── shopping_list/
@@ -105,7 +114,7 @@ lib/
     │       └── shopping_list_screen.dart    # Active / Excluded / Manual sections + share
     └── settings/
         ├── screens/
-        │   ├── settings_screen.dart          # Dark mode toggle + export/import actions
+        │   ├── settings_screen.dart          # Appearance, Notifications, Categories, Data
         │   └── manage_categories_screen.dart # Add/edit/delete custom categories
         └── widgets/
             └── category_form_dialog.dart     # Name + color + icon picker dialog
@@ -118,7 +127,7 @@ lib/
 2. Tap the scan button → camera opens (`mobile_scanner`)
 3. Barcode detected → `ProductLookupService.lookup(barcode)` calls Open Food Facts
 4. On success: name + category pre-filled; on failure: "not found" snackbar, manual entry
-5. Set quantity, threshold, unit → **Add product**
+5. Set quantity, threshold, unit, optional expiry date → **Add product**
 
 ### Low-stock alert
 - Every time a `−` tap reduces a product's quantity to ≤ its threshold:
@@ -126,9 +135,14 @@ lib/
   - A push notification fires (`NotificationService.showLowStockAlert`)
   - Product appears on the Shopping List screen
 
+### Expiry alert
+- On each app launch, `ExpiryService.checkAndNotify` queries all products with an expiry date
+- Products expiring within the configured window (default 14 days) get a push notification
+- The card badge updates in real time: red = expired/today, orange = within window, grey = further out
+
 ### Shopping list lifecycle
 1. Item drops below threshold → appears in **Low Stock** section automatically
-2. Tap **Bought** → enter new quantity → item disappears when qty > threshold
+2. Tap **Bought** → enter new quantity → item disappears when qty > threshold; `purchasedAt` is stamped
 3. Tap **Exclude (💤)** → item moves to collapsible **Excluded** section
 4. Tap **Restore** → item returns to the active list
 5. Tap **+** in AppBar → add a one-off manual item
@@ -147,9 +161,10 @@ flutter test
 
 | Test file | What it covers |
 |---|---|
-| `test/database/dao_test.dart` | DAO CRUD, streams, barcode/name lookup — in-memory SQLite |
+| `test/database/dao_test.dart` | DAO CRUD, streams, barcode/name lookup, expirationDate + purchasedAt persistence |
 | `test/services/product_lookup_service_test.dart` | HTTP response parsing, brand fallback, category keyword mapping |
 | `test/services/data_transfer_service_test.dart` | CSV build format, import deduplication logic |
+| `test/services/expiry_service_test.dart` | daysUntil, ExpiryAlertDaysNotifier, expiry window filtering, updateAfterPurchase |
 | `test/providers/low_stock_test.dart` | Low-stock filtering (quantity ≤ threshold) |
 | `test/providers/sort_test.dart` | All 5 sort modes + groupByCategory edge cases |
 | `test/providers/theme_test.dart` | ThemeModeNotifier toggle + SharedPreferences persistence |
@@ -162,6 +177,15 @@ Any change to a `*_table.dart` or a `@riverpod`-annotated file requires regenera
 ```bash
 dart run build_runner build --delete-conflicting-outputs
 ```
+
+## Database Schema
+
+Current version: **2**. Migrations are handled automatically on upgrade.
+
+| Version | Change |
+|---|---|
+| 1 | Initial schema (categories + products) |
+| 2 | Added `expiration_date` and `purchased_at` columns to products |
 
 ## Default Categories
 
@@ -176,4 +200,4 @@ Seeded on first launch (guarded by `SharedPreferences` flag `categories_seeded`)
 | Office | Stationery, printer supplies |
 | Other | Catch-all |
 
-Custom categories (name + colour + icon) can be added/edited/deleted from **Settings → Manage Categories**.
+Custom categories (name + color + icon) can be added/edited/deleted from **Settings → Manage Categories**.

@@ -172,6 +172,81 @@ void main() {
       expect(all, isEmpty);
     });
 
+    // ── Date fields ──────────────────────────────────────────────────────────
+
+    test('expirationDate persists when set on insert', () async {
+      final expiry = DateTime(2027, 6, 15);
+      await db.productsDao.insertProduct(
+        makeProduct().copyWith(expirationDate: Value(expiry)),
+      );
+      final p = (await db.productsDao.getAll()).first;
+      expect(p.expirationDate, isNotNull);
+      expect(p.expirationDate!.year, 2027);
+      expect(p.expirationDate!.month, 6);
+      expect(p.expirationDate!.day, 15);
+    });
+
+    test('expirationDate is null when not provided', () async {
+      await db.productsDao.insertProduct(makeProduct());
+      final p = (await db.productsDao.getAll()).first;
+      expect(p.expirationDate, isNull);
+    });
+
+    test('updateProduct can set expirationDate on an existing product', () async {
+      final id = await db.productsDao.insertProduct(makeProduct());
+      final expiry = DateTime(2026, 12, 31);
+      await db.productsDao.updateProduct(
+        ProductsCompanion(
+          id: Value(id),
+          expirationDate: Value(expiry),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+      final p = (await db.productsDao.getAll()).first;
+      expect(p.expirationDate, isNotNull);
+      expect(p.expirationDate!.year, 2026);
+    });
+
+    test('updateProduct can clear expirationDate to null', () async {
+      final expiry = DateTime(2026, 1, 1);
+      final id = await db.productsDao.insertProduct(
+        makeProduct().copyWith(expirationDate: Value(expiry)),
+      );
+      await db.productsDao.updateProduct(
+        ProductsCompanion(
+          id: Value(id),
+          expirationDate: const Value(null),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+      final p = (await db.productsDao.getAll()).first;
+      expect(p.expirationDate, isNull);
+    });
+
+    test('purchasedAt is null on a freshly inserted product', () async {
+      await db.productsDao.insertProduct(makeProduct());
+      final p = (await db.productsDao.getAll()).first;
+      expect(p.purchasedAt, isNull);
+    });
+
+    test('updateAfterPurchase sets quantity and stamps purchasedAt', () async {
+      final id = await db.productsDao.insertProduct(makeProduct(quantity: 1));
+      await db.productsDao.updateAfterPurchase(id, 6);
+      final p = (await db.productsDao.getAll()).first;
+      expect(p.quantity, 6);
+      expect(p.purchasedAt, isNotNull);
+    });
+
+    test('updateAfterPurchase preserves expirationDate', () async {
+      final expiry = DateTime(2028, 3, 20);
+      final id = await db.productsDao.insertProduct(
+        makeProduct().copyWith(expirationDate: Value(expiry)),
+      );
+      await db.productsDao.updateAfterPurchase(id, 10);
+      final p = (await db.productsDao.getAll()).first;
+      expect(p.expirationDate?.year, 2028);
+    });
+
     test('multiple products, watchAll streams them', () async {
       final stream = db.productsDao.watchAll();
       final future = expectLater(stream, emitsThrough(hasLength(2)));
