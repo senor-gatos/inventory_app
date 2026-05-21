@@ -18,7 +18,22 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            // Drift stores DateTime as INTEGER (Unix ms). NULL = not set.
+            await customStatement(
+              'ALTER TABLE products ADD COLUMN expiration_date INTEGER',
+            );
+            await customStatement(
+              'ALTER TABLE products ADD COLUMN purchased_at INTEGER',
+            );
+          }
+        },
+      );
 }
 
 LazyDatabase _openConnection() {

@@ -11,6 +11,11 @@ import '../providers/categories_provider.dart';
 
 const _units = ['units', 'pcs', 'kg', 'g', 'L', 'mL', 'bottles', 'boxes', 'bags'];
 
+String _fmtDate(DateTime d) {
+  const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return '${m[d.month - 1]} ${d.day}, ${d.year}';
+}
+
 class AddEditProductScreen extends ConsumerStatefulWidget {
   final int? productId;
   const AddEditProductScreen({super.key, this.productId});
@@ -28,6 +33,7 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
 
   int? _selectedCategoryId;
   String _selectedUnit = 'units';
+  DateTime? _expirationDate;
   bool _loading = false;
   bool _lookingUp = false;
   Product? _original;
@@ -55,6 +61,7 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
       _thresholdCtrl.text = product.threshold.toString();
       _selectedCategoryId = product.categoryId;
       _selectedUnit = product.unit;
+      _expirationDate = product.expirationDate;
     });
   }
 
@@ -93,14 +100,21 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
     }
 
     _nameCtrl.text = draft.name;
-
     if (draft.suggestedCategory != null) {
       final cats = ref.read(categoriesProvider).valueOrNull ?? [];
-      final match = cats
-          .where((c) => c.name == draft.suggestedCategory)
-          .firstOrNull;
+      final match = cats.where((c) => c.name == draft.suggestedCategory).firstOrNull;
       if (match != null) setState(() => _selectedCategoryId = match.id);
     }
+  }
+
+  Future<void> _pickExpirationDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _expirationDate ?? DateTime.now().add(const Duration(days: 30)),
+      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+      lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
+    );
+    if (picked != null) setState(() => _expirationDate = picked);
   }
 
   Future<void> _save() async {
@@ -128,6 +142,7 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
           quantity: Value(quantity),
           threshold: Value(threshold),
           unit: Value(_selectedUnit),
+          expirationDate: Value(_expirationDate),
           updatedAt: Value(DateTime.now()),
         ),
       );
@@ -140,6 +155,7 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
           quantity: Value(quantity),
           threshold: Value(threshold),
           unit: Value(_selectedUnit),
+          expirationDate: Value(_expirationDate),
           createdAt: Value(DateTime.now()),
           updatedAt: Value(DateTime.now()),
         ),
@@ -176,7 +192,6 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
   @override
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(categoriesProvider);
-
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEdit ? 'Edit Product' : 'Add Product'),
@@ -203,7 +218,7 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Barcode row
+          // Barcode
           Row(
             children: [
               Expanded(
@@ -211,20 +226,15 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
                   controller: _barcodeCtrl,
                   decoration: const InputDecoration(labelText: 'Barcode (optional)'),
                   keyboardType: TextInputType.number,
-                  onChanged: (v) {
-                    if (v.length > 7) _lookupBarcode(v);
-                  },
+                  onChanged: (v) { if (v.length > 7) _lookupBarcode(v); },
                 ),
               ),
               const SizedBox(width: 8),
               if (_lookingUp)
                 const Padding(
                   padding: EdgeInsets.all(12),
-                  child: SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  child: SizedBox(width: 24, height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2)),
                 )
               else
                 IconButton.filled(
@@ -246,7 +256,7 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Category — key forces rebuild when value changes (e.g. after barcode lookup)
+          // Category
           DropdownButtonFormField<int>(
             key: ValueKey(_selectedCategoryId),
             initialValue: _selectedCategoryId,
@@ -300,16 +310,57 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           ),
+          const SizedBox(height: 14),
+
+          // Expiration date
+          InputDecorator(
+            decoration: const InputDecoration(labelText: 'Expiration date (optional)'),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _expirationDate != null ? _fmtDate(_expirationDate!) : 'Not set',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: _expirationDate == null
+                              ? Theme.of(context).colorScheme.outline
+                              : null,
+                        ),
+                  ),
+                ),
+                if (_expirationDate != null)
+                  IconButton(
+                    icon: const Icon(Icons.clear, size: 18),
+                    tooltip: 'Clear',
+                    onPressed: () => setState(() => _expirationDate = null),
+                  ),
+                TextButton(
+                  onPressed: _pickExpirationDate,
+                  child: Text(_expirationDate == null ? 'Set date' : 'Change'),
+                ),
+              ],
+            ),
+          ),
+
+          // Date info (edit mode only)
+          if (_isEdit && _original != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Added: ${_fmtDate(_original!.createdAt)}'
+              '${_original!.purchasedAt != null ? '   ·   Last purchased: ${_fmtDate(_original!.purchasedAt!)}' : ''}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+            ),
+          ],
+
           const SizedBox(height: 28),
 
           FilledButton(
             onPressed: _loading ? null : _save,
             child: _loading
                 ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
+                    height: 20, width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                   )
                 : Text(_isEdit ? 'Save changes' : 'Add product'),
           ),

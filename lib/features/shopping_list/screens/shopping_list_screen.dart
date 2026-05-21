@@ -185,7 +185,7 @@ Future<void> _showBoughtDialog(
   );
   if (newQty == null) return;
   final db = ref.read(appDatabaseProvider);
-  await db.productsDao.updateQuantity(product.id, newQty);
+  await db.productsDao.updateAfterPurchase(product.id, newQty);
 }
 
 // ── Widgets ───────────────────────────────────────────────────────────────────

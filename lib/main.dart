@@ -6,6 +6,7 @@ import 'core/database/app_database.dart';
 import 'core/database/database_provider.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/router/app_router.dart';
+import 'core/services/expiry_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 
@@ -16,6 +17,9 @@ void main() async {
   final container = ProviderContainer();
   final db = container.read(appDatabaseProvider);
   await _seedDefaultCategories(db);
+
+  final alertDays = container.read(expiryAlertDaysProvider);
+  await ExpiryService.checkAndNotify(db, alertDays);
 
   runApp(
     UncontrolledProviderScope(

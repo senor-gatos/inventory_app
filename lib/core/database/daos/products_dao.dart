@@ -36,6 +36,15 @@ class ProductsDao extends DatabaseAccessor<AppDatabase>
         ),
       );
 
+  Future<void> updateAfterPurchase(int id, int quantity) =>
+      (update(products)..where((t) => t.id.equals(id))).write(
+        ProductsCompanion(
+          quantity: Value(quantity),
+          purchasedAt: Value(DateTime.now()),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
   Future<int> deleteById(int id) =>
       (delete(products)..where((t) => t.id.equals(id))).go();
 

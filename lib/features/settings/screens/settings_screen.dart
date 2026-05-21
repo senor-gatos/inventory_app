@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/services/data_transfer_service.dart';
+import '../../../core/services/expiry_service.dart';
 import '../../../core/theme/theme_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -24,6 +25,27 @@ class SettingsScreen extends ConsumerWidget {
             title: const Text('Dark mode'),
             value: isDark,
             onChanged: (_) => ref.read(themeModeProvider.notifier).toggle(),
+          ),
+          const Divider(),
+          _SectionHeader('Notifications'),
+          ListTile(
+            leading: const Icon(Icons.event_busy_outlined),
+            title: const Text('Expiry alert'),
+            subtitle: Text(
+                'Notify ${ref.watch(expiryAlertDaysProvider)} days before expiration'),
+            trailing: DropdownButton<int>(
+              value: ref.watch(expiryAlertDaysProvider),
+              underline: const SizedBox.shrink(),
+              items: const [
+                DropdownMenuItem(value: 3,  child: Text('3 days')),
+                DropdownMenuItem(value: 7,  child: Text('7 days')),
+                DropdownMenuItem(value: 14, child: Text('14 days')),
+                DropdownMenuItem(value: 30, child: Text('30 days')),
+              ],
+              onChanged: (v) {
+                if (v != null) ref.read(expiryAlertDaysProvider.notifier).set(v);
+              },
+            ),
           ),
           const Divider(),
           _SectionHeader('Categories'),

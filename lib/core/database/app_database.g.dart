@@ -450,6 +450,29 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
     requiredDuringInsert: false,
     defaultValue: const Constant('units'),
   );
+  static const VerificationMeta _expirationDateMeta = const VerificationMeta(
+    'expirationDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> expirationDate =
+      GeneratedColumn<DateTime>(
+        'expiration_date',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _purchasedAtMeta = const VerificationMeta(
+    'purchasedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> purchasedAt = GeneratedColumn<DateTime>(
+    'purchased_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -483,6 +506,8 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
     quantity,
     threshold,
     unit,
+    expirationDate,
+    purchasedAt,
     createdAt,
     updatedAt,
   ];
@@ -541,6 +566,24 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
         unit.isAcceptableOrUnknown(data['unit']!, _unitMeta),
       );
     }
+    if (data.containsKey('expiration_date')) {
+      context.handle(
+        _expirationDateMeta,
+        expirationDate.isAcceptableOrUnknown(
+          data['expiration_date']!,
+          _expirationDateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('purchased_at')) {
+      context.handle(
+        _purchasedAtMeta,
+        purchasedAt.isAcceptableOrUnknown(
+          data['purchased_at']!,
+          _purchasedAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -590,6 +633,14 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
         DriftSqlType.string,
         data['${effectivePrefix}unit'],
       )!,
+      expirationDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}expiration_date'],
+      ),
+      purchasedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}purchased_at'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -615,6 +666,8 @@ class Product extends DataClass implements Insertable<Product> {
   final int quantity;
   final int threshold;
   final String unit;
+  final DateTime? expirationDate;
+  final DateTime? purchasedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
   const Product({
@@ -625,6 +678,8 @@ class Product extends DataClass implements Insertable<Product> {
     required this.quantity,
     required this.threshold,
     required this.unit,
+    this.expirationDate,
+    this.purchasedAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -640,6 +695,12 @@ class Product extends DataClass implements Insertable<Product> {
     map['quantity'] = Variable<int>(quantity);
     map['threshold'] = Variable<int>(threshold);
     map['unit'] = Variable<String>(unit);
+    if (!nullToAbsent || expirationDate != null) {
+      map['expiration_date'] = Variable<DateTime>(expirationDate);
+    }
+    if (!nullToAbsent || purchasedAt != null) {
+      map['purchased_at'] = Variable<DateTime>(purchasedAt);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -656,6 +717,12 @@ class Product extends DataClass implements Insertable<Product> {
       quantity: Value(quantity),
       threshold: Value(threshold),
       unit: Value(unit),
+      expirationDate: expirationDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expirationDate),
+      purchasedAt: purchasedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(purchasedAt),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -674,6 +741,8 @@ class Product extends DataClass implements Insertable<Product> {
       quantity: serializer.fromJson<int>(json['quantity']),
       threshold: serializer.fromJson<int>(json['threshold']),
       unit: serializer.fromJson<String>(json['unit']),
+      expirationDate: serializer.fromJson<DateTime?>(json['expirationDate']),
+      purchasedAt: serializer.fromJson<DateTime?>(json['purchasedAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -689,6 +758,8 @@ class Product extends DataClass implements Insertable<Product> {
       'quantity': serializer.toJson<int>(quantity),
       'threshold': serializer.toJson<int>(threshold),
       'unit': serializer.toJson<String>(unit),
+      'expirationDate': serializer.toJson<DateTime?>(expirationDate),
+      'purchasedAt': serializer.toJson<DateTime?>(purchasedAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -702,6 +773,8 @@ class Product extends DataClass implements Insertable<Product> {
     int? quantity,
     int? threshold,
     String? unit,
+    Value<DateTime?> expirationDate = const Value.absent(),
+    Value<DateTime?> purchasedAt = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => Product(
@@ -712,6 +785,10 @@ class Product extends DataClass implements Insertable<Product> {
     quantity: quantity ?? this.quantity,
     threshold: threshold ?? this.threshold,
     unit: unit ?? this.unit,
+    expirationDate: expirationDate.present
+        ? expirationDate.value
+        : this.expirationDate,
+    purchasedAt: purchasedAt.present ? purchasedAt.value : this.purchasedAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -726,6 +803,12 @@ class Product extends DataClass implements Insertable<Product> {
       quantity: data.quantity.present ? data.quantity.value : this.quantity,
       threshold: data.threshold.present ? data.threshold.value : this.threshold,
       unit: data.unit.present ? data.unit.value : this.unit,
+      expirationDate: data.expirationDate.present
+          ? data.expirationDate.value
+          : this.expirationDate,
+      purchasedAt: data.purchasedAt.present
+          ? data.purchasedAt.value
+          : this.purchasedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -741,6 +824,8 @@ class Product extends DataClass implements Insertable<Product> {
           ..write('quantity: $quantity, ')
           ..write('threshold: $threshold, ')
           ..write('unit: $unit, ')
+          ..write('expirationDate: $expirationDate, ')
+          ..write('purchasedAt: $purchasedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -756,6 +841,8 @@ class Product extends DataClass implements Insertable<Product> {
     quantity,
     threshold,
     unit,
+    expirationDate,
+    purchasedAt,
     createdAt,
     updatedAt,
   );
@@ -770,6 +857,8 @@ class Product extends DataClass implements Insertable<Product> {
           other.quantity == this.quantity &&
           other.threshold == this.threshold &&
           other.unit == this.unit &&
+          other.expirationDate == this.expirationDate &&
+          other.purchasedAt == this.purchasedAt &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -782,6 +871,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
   final Value<int> quantity;
   final Value<int> threshold;
   final Value<String> unit;
+  final Value<DateTime?> expirationDate;
+  final Value<DateTime?> purchasedAt;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const ProductsCompanion({
@@ -792,6 +883,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     this.quantity = const Value.absent(),
     this.threshold = const Value.absent(),
     this.unit = const Value.absent(),
+    this.expirationDate = const Value.absent(),
+    this.purchasedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -803,6 +896,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     this.quantity = const Value.absent(),
     this.threshold = const Value.absent(),
     this.unit = const Value.absent(),
+    this.expirationDate = const Value.absent(),
+    this.purchasedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   }) : name = Value(name),
@@ -815,6 +910,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     Expression<int>? quantity,
     Expression<int>? threshold,
     Expression<String>? unit,
+    Expression<DateTime>? expirationDate,
+    Expression<DateTime>? purchasedAt,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -826,6 +923,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
       if (quantity != null) 'quantity': quantity,
       if (threshold != null) 'threshold': threshold,
       if (unit != null) 'unit': unit,
+      if (expirationDate != null) 'expiration_date': expirationDate,
+      if (purchasedAt != null) 'purchased_at': purchasedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -839,6 +938,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     Value<int>? quantity,
     Value<int>? threshold,
     Value<String>? unit,
+    Value<DateTime?>? expirationDate,
+    Value<DateTime?>? purchasedAt,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
   }) {
@@ -850,6 +951,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
       quantity: quantity ?? this.quantity,
       threshold: threshold ?? this.threshold,
       unit: unit ?? this.unit,
+      expirationDate: expirationDate ?? this.expirationDate,
+      purchasedAt: purchasedAt ?? this.purchasedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -879,6 +982,12 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     if (unit.present) {
       map['unit'] = Variable<String>(unit.value);
     }
+    if (expirationDate.present) {
+      map['expiration_date'] = Variable<DateTime>(expirationDate.value);
+    }
+    if (purchasedAt.present) {
+      map['purchased_at'] = Variable<DateTime>(purchasedAt.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -898,6 +1007,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
           ..write('quantity: $quantity, ')
           ..write('threshold: $threshold, ')
           ..write('unit: $unit, ')
+          ..write('expirationDate: $expirationDate, ')
+          ..write('purchasedAt: $purchasedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1226,6 +1337,8 @@ typedef $$ProductsTableCreateCompanionBuilder =
       Value<int> quantity,
       Value<int> threshold,
       Value<String> unit,
+      Value<DateTime?> expirationDate,
+      Value<DateTime?> purchasedAt,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -1238,6 +1351,8 @@ typedef $$ProductsTableUpdateCompanionBuilder =
       Value<int> quantity,
       Value<int> threshold,
       Value<String> unit,
+      Value<DateTime?> expirationDate,
+      Value<DateTime?> purchasedAt,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -1302,6 +1417,16 @@ class $$ProductsTableFilterComposer
 
   ColumnFilters<String> get unit => $composableBuilder(
     column: $table.unit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get expirationDate => $composableBuilder(
+    column: $table.expirationDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get purchasedAt => $composableBuilder(
+    column: $table.purchasedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1378,6 +1503,16 @@ class $$ProductsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get expirationDate => $composableBuilder(
+    column: $table.expirationDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get purchasedAt => $composableBuilder(
+    column: $table.purchasedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -1438,6 +1573,16 @@ class $$ProductsTableAnnotationComposer
 
   GeneratedColumn<String> get unit =>
       $composableBuilder(column: $table.unit, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get expirationDate => $composableBuilder(
+    column: $table.expirationDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get purchasedAt => $composableBuilder(
+    column: $table.purchasedAt,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -1504,6 +1649,8 @@ class $$ProductsTableTableManager
                 Value<int> quantity = const Value.absent(),
                 Value<int> threshold = const Value.absent(),
                 Value<String> unit = const Value.absent(),
+                Value<DateTime?> expirationDate = const Value.absent(),
+                Value<DateTime?> purchasedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => ProductsCompanion(
@@ -1514,6 +1661,8 @@ class $$ProductsTableTableManager
                 quantity: quantity,
                 threshold: threshold,
                 unit: unit,
+                expirationDate: expirationDate,
+                purchasedAt: purchasedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -1526,6 +1675,8 @@ class $$ProductsTableTableManager
                 Value<int> quantity = const Value.absent(),
                 Value<int> threshold = const Value.absent(),
                 Value<String> unit = const Value.absent(),
+                Value<DateTime?> expirationDate = const Value.absent(),
+                Value<DateTime?> purchasedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => ProductsCompanion.insert(
@@ -1536,6 +1687,8 @@ class $$ProductsTableTableManager
                 quantity: quantity,
                 threshold: threshold,
                 unit: unit,
+                expirationDate: expirationDate,
+                purchasedAt: purchasedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),

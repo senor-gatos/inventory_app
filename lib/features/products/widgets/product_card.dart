@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/expiry_service.dart';
 import '../../../core/theme/app_theme.dart';
 import 'quantity_control.dart';
 
-class ProductCard extends StatelessWidget {
+class ProductCard extends ConsumerWidget {
   final Product product;
   final String categoryName;
 
@@ -17,8 +19,12 @@ class ProductCard extends StatelessWidget {
   bool get _isLowStock => product.quantity <= product.threshold;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final alertDays = ref.watch(expiryAlertDaysProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final exp = product.expirationDate;
+    final daysLeft = exp != null ? ExpiryService.daysUntil(exp) : null;
+
     return Card(
       color: _isLowStock ? (isDark ? kLowStockBgDark : kLowStockBg) : null,
       shape: _isLowStock
@@ -49,7 +55,9 @@ class ProductCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Chip(
                         label: Text(categoryName),
@@ -58,20 +66,18 @@ class ProductCard extends StatelessWidget {
                         padding: EdgeInsets.zero,
                         visualDensity: VisualDensity.compact,
                       ),
-                      const SizedBox(width: 6),
                       Text(product.unit,
                           style: Theme.of(context).textTheme.bodySmall),
-                      if (_isLowStock) ...[
-                        const SizedBox(width: 6),
+                      if (_isLowStock)
                         Text(
                           'Low (min ${product.threshold})',
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: kLowStockBorder,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                color: kLowStockBorder,
+                                fontWeight: FontWeight.bold,
+                              ),
                         ),
-                      ],
+                      if (daysLeft != null)
+                        _ExpiryBadge(daysLeft: daysLeft, alertDays: alertDays),
                     ],
                   ),
                 ],
@@ -88,5 +94,50 @@ class ProductCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _ExpiryBadge extends StatelessWidget {
+  final int daysLeft;
+  final int alertDays;
+
+  const _ExpiryBadge({required this.daysLeft, required this.alertDays});
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color;
+    final String label;
+
+    if (daysLeft < 0) {
+      color = Colors.red;
+      label = 'Expired ${-daysLeft}d ago';
+    } else if (daysLeft == 0) {
+      color = Colors.red;
+      label = 'Expires today';
+    } else if (daysLeft <= alertDays) {
+      color = Colors.orange.shade700;
+      label = 'Expires in ${daysLeft}d';
+    } else {
+      color = Theme.of(context).colorScheme.outline;
+      label = 'Exp ${_fmtShort(DateTime.now().add(Duration(days: daysLeft)))}';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
+      ),
+    );
+  }
+
+  static String _fmtShort(DateTime d) {
+    const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return '${m[d.month - 1]} ${d.day}';
   }
 }
