@@ -4,12 +4,24 @@ A personal Flutter inventory tracker. Scan barcodes or enter products manually, 
 
 ## Features
 
+### Inventory
 - **Barcode scanning** — scan a product and auto-fill name + category via Open Food Facts API
 - **Manual entry** — add any product by hand with full field control
 - **Per-product thresholds** — set individual low-stock limits per item
-- **Low-stock alerts** — in-app highlight, push notification, and a dedicated Shopping List screen
-- **Category management** — predefined defaults (Food & Drink, Cleaning, Personal Care, etc.) plus unlimited custom categories
-- **+/− quantity buttons** — adjust stock directly from the main list without opening an edit screen
+- **Low-stock alerts** — in-app highlight (orange/red card), push notification, and Shopping List screen
+- **+/− quantity buttons** — adjust stock inline without opening an edit screen
+- **Swipe to delete** — swipe a card left to delete with confirmation
+- **Sort & Group** — sort by low-stock first / name / quantity; optionally group by category
+- **Dark mode** — toggle in Settings, persisted across restarts
+
+### Shopping List
+- **Auto-populated** — all inventory items below their threshold appear automatically
+- **Bought** — tap Bought, enter new quantity; item disappears from the list when restocked
+- **Exclude / Restore** — snooze items you'll buy later; restore them from the collapsible Excluded section
+- **Add manually** — add one-off items not in inventory (e.g. "birthday candles")
+- **Share** — send the active shopping list as plain text via email, iMessage, WhatsApp, etc.
+
+### Data
 - **Export to CSV** — share a spreadsheet to your PC, email, or cloud storage
 - **Export raw database** — full `.db` backup for lossless restore
 - **Import from CSV** — add products from a spreadsheet with automatic deduplication (by barcode, then by name)
@@ -20,7 +32,7 @@ A personal Flutter inventory tracker. Scan barcodes or enter products manually, 
 | Concern | Package |
 |---|---|
 | Local database | `drift` (type-safe SQLite ORM) |
-| State management | `flutter_riverpod` + `riverpod_annotation` |
+| State management | `flutter_riverpod` |
 | Navigation | `go_router` |
 | Barcode scanning | `mobile_scanner` |
 | Push notifications | `flutter_local_notifications` |
@@ -70,25 +82,33 @@ lib/
 │   │   ├── product_lookup_service.dart # Open Food Facts HTTP lookup → ProductDraft
 │   │   └── data_transfer_service.dart  # CSV export/import, DB backup/restore
 │   └── theme/
-│       └── app_theme.dart             # Material 3 color scheme + low-stock colours
+│       ├── app_theme.dart             # Material 3 colour scheme, light + dark
+│       └── theme_provider.dart        # ThemeModeNotifier — persisted dark/light toggle
 └── features/
     ├── products/
-    │   ├── providers/                 # Riverpod providers (products, categories, filters)
+    │   ├── providers/
+    │   │   ├── products_provider.dart      # StreamProvider watching all products
+    │   │   ├── categories_provider.dart    # StreamProvider watching all categories
+    │   │   ├── filter_providers.dart       # Selected category + search query state
+    │   │   └── sort_provider.dart          # SortOption, GroupBy + applySort/groupByCategory helpers
     │   ├── screens/
-    │   │   ├── product_list_screen.dart    # Main list with search, filter, +/− cards
+    │   │   ├── product_list_screen.dart    # Main list: search, filter, sort/group, swipe-delete
     │   │   └── add_edit_product_screen.dart # Add/edit form with barcode scanner
     │   └── widgets/
     │       ├── product_card.dart           # Card with low-stock highlight + edit button
     │       ├── category_filter_bar.dart    # Horizontal filter chip row
     │       └── quantity_control.dart       # +/− inline quantity widget
     ├── shopping_list/
-    │   └── screens/shopping_list_screen.dart # Auto-populated low-stock list
+    │   ├── providers/
+    │   │   └── shopping_list_providers.dart # ExcludedProductsNotifier + ManualShoppingNotifier
+    │   └── screens/
+    │       └── shopping_list_screen.dart    # Active / Excluded / Manual sections + share
     └── settings/
         ├── screens/
-        │   ├── settings_screen.dart          # Export/import actions
+        │   ├── settings_screen.dart          # Dark mode toggle + export/import actions
         │   └── manage_categories_screen.dart # Add/edit/delete custom categories
         └── widgets/
-            └── category_form_dialog.dart     # Name + colour + icon picker dialog
+            └── category_form_dialog.dart     # Name + color + icon picker dialog
 ```
 
 ## Key Flows
@@ -106,6 +126,15 @@ lib/
   - A push notification fires (`NotificationService.showLowStockAlert`)
   - Product appears on the Shopping List screen
 
+### Shopping list lifecycle
+1. Item drops below threshold → appears in **Low Stock** section automatically
+2. Tap **Bought** → enter new quantity → item disappears when qty > threshold
+3. Tap **Exclude (💤)** → item moves to collapsible **Excluded** section
+4. Tap **Restore** → item returns to the active list
+5. Tap **+** in AppBar → add a one-off manual item
+6. Manual item done → tap **Done** to remove it
+7. Tap **Share** → sends active low-stock + manual items as plain text
+
 ### CSV round-trip
 - **Export:** products + categories → `inventory_YYYY-MM-DD.csv` → system share sheet
 - **Import:** pick a `.csv` file → parse rows → skip by barcode (if present) or by name → insert new rows → show "X added, Y skipped" summary
@@ -116,11 +145,15 @@ lib/
 flutter test
 ```
 
-Tests live in `test/` and cover:
-- DAO CRUD operations (in-memory SQLite via `NativeDatabase.memory()`)
-- `ProductLookupService` — API response parsing and category keyword mapping
-- `DataTransferService` — CSV generation and import deduplication logic
-- Low-stock provider filtering logic
+| Test file | What it covers |
+|---|---|
+| `test/database/dao_test.dart` | DAO CRUD, streams, barcode/name lookup — in-memory SQLite |
+| `test/services/product_lookup_service_test.dart` | HTTP response parsing, brand fallback, category keyword mapping |
+| `test/services/data_transfer_service_test.dart` | CSV build format, import deduplication logic |
+| `test/providers/low_stock_test.dart` | Low-stock filtering (quantity ≤ threshold) |
+| `test/providers/sort_test.dart` | All 5 sort modes + groupByCategory edge cases |
+| `test/providers/theme_test.dart` | ThemeModeNotifier toggle + SharedPreferences persistence |
+| `test/features/shopping_list/shopping_list_providers_test.dart` | Exclude/restore, manual items, JSON serialization, persistence |
 
 ## Regenerating Code After Schema Changes
 

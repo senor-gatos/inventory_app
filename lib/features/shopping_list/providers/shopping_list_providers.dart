@@ -58,8 +58,10 @@ class ManualShoppingNotifier extends StateNotifier<List<ManualShoppingItem>> {
     _load();
   }
 
+  int _seq = 0;
+
   Future<void> add(String name) async {
-    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    final id = '${DateTime.now().microsecondsSinceEpoch}_${_seq++}';
     state = [...state, ManualShoppingItem(id: id, name: name)];
     await _save();
   }
