@@ -9,9 +9,18 @@ class ProductDraft {
 }
 
 class ProductLookupService {
-  static const _baseUrl = 'https://world.openfoodfacts.org/api/v0/product';
+  // Tried in order — first hit wins.
+  static const _openFactsBases = [
+    'https://world.openfoodfacts.org/api/v0/product',   // food & drink
+    'https://world.openbeautyfacts.org/api/v0/product', // personal care / beauty
+    'https://world.openproductsfacts.org/api/v0/product', // cleaning & general
+  ];
+
+  static const _upcItemDbUrl =
+      'https://api.upcitemdb.com/prod/trial/lookup'; // 100 req/day, no key
 
   static const _categoryKeywords = {
+    // Food & Drink
     'food': 'Food & Drink',
     'beverage': 'Food & Drink',
     'drink': 'Food & Drink',
@@ -20,20 +29,52 @@ class ProductLookupService {
     'meat': 'Food & Drink',
     'bread': 'Food & Drink',
     'cereal': 'Food & Drink',
+    'grocery': 'Food & Drink',
+    'fruit': 'Food & Drink',
+    'vegetable': 'Food & Drink',
+    'sauce': 'Food & Drink',
+    'spice': 'Food & Drink',
+    // Cleaning & Household
     'cleaning': 'Cleaning & Household',
     'household': 'Cleaning & Household',
     'detergent': 'Cleaning & Household',
+    'laundry': 'Cleaning & Household',
     'paper': 'Cleaning & Household',
+    'trash': 'Cleaning & Household',
+    'garbage': 'Cleaning & Household',
+    // Personal Care
     'hygiene': 'Personal Care',
     'beauty': 'Personal Care',
+    'personal care': 'Personal Care',
     'personal': 'Personal Care',
     'health': 'Personal Care',
     'cosmetic': 'Personal Care',
+    'hair': 'Personal Care',
+    'skin': 'Personal Care',
+    'dental': 'Personal Care',
+    'shampoo': 'Personal Care',
+    'soap': 'Personal Care',
+    'deodorant': 'Personal Care',
+    // Electronics
     'electronic': 'Electronics',
+    'computer': 'Electronics',
+    'laptop': 'Electronics',
+    'phone': 'Electronics',
+    'tablet': 'Electronics',
+    'camera': 'Electronics',
+    'cable': 'Electronics',
+    'charger': 'Electronics',
+    'headphone': 'Electronics',
+    'speaker': 'Electronics',
+    // Office
     'office': 'Office',
+    'stationery': 'Office',
+    'printer': 'Office',
+    'pen': 'Office',
+    'notebook': 'Office',
   };
 
-  /// Looks up a product by barcode via Open Food Facts.
+  /// Looks up a product by barcode, trying multiple free APIs in order.
   /// Pass [client] to inject a mock HTTP client in tests.
   static Future<ProductDraft?> lookup(
     String barcode, {
@@ -41,9 +82,24 @@ class ProductLookupService {
   }) async {
     final httpClient = client ?? http.Client();
     try {
-      final uri = Uri.parse('$_baseUrl/$barcode.json');
-      final response =
-          await httpClient.get(uri).timeout(const Duration(seconds: 5));
+      // 1. Try all three Open*Facts databases
+      for (final base in _openFactsBases) {
+        final draft = await _lookupOpenFacts(barcode, base, httpClient);
+        if (draft != null) return draft;
+      }
+      // 2. Fall back to UPC Item DB (broader product range)
+      return await _lookupUpcItemDb(barcode, httpClient);
+    } finally {
+      if (client == null) httpClient.close();
+    }
+  }
+
+  static Future<ProductDraft?> _lookupOpenFacts(
+      String barcode, String base, http.Client client) async {
+    try {
+      final response = await client
+          .get(Uri.parse('$base/$barcode.json'))
+          .timeout(const Duration(seconds: 5));
       if (response.statusCode != 200) return null;
 
       final json = jsonDecode(response.body) as Map<String, dynamic>;
@@ -56,30 +112,44 @@ class ProductLookupService {
           : ((product['brands'] as String?)?.trim() ?? '');
       if (name.isEmpty) return null;
 
-      final categoriesRaw =
+      final tags =
           (product['categories_tags'] as List<dynamic>?)?.cast<String>() ?? [];
-      String? suggestedCategory;
-      for (final tag in categoriesRaw) {
-        final lower = tag.toLowerCase();
-        for (final entry in _categoryKeywords.entries) {
-          if (lower.contains(entry.key)) {
-            suggestedCategory = entry.value;
-            break;
-          }
-        }
-        if (suggestedCategory != null) break;
-      }
-
-      return ProductDraft(name: name, suggestedCategory: suggestedCategory);
+      return ProductDraft(name: name, suggestedCategory: mapCategory(tags));
     } catch (_) {
       return null;
-    } finally {
-      if (client == null) httpClient.close();
     }
   }
 
-  /// Exposed for testing: maps a list of Open Food Facts category tags to
-  /// our predefined category name, or null if no keyword matches.
+  static Future<ProductDraft?> _lookupUpcItemDb(
+      String barcode, http.Client client) async {
+    try {
+      final response = await client
+          .get(Uri.parse('$_upcItemDbUrl?upc=$barcode'))
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode != 200) return null;
+
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      if (json['code'] != 'OK') return null;
+
+      final items = json['items'] as List<dynamic>?;
+      if (items == null || items.isEmpty) return null;
+
+      final item = items.first as Map<String, dynamic>;
+      final name = (item['title'] as String?)?.trim() ?? '';
+      if (name.isEmpty) return null;
+
+      // UPC Item DB returns a category path like "Electronics > Computers > Laptops"
+      final category = (item['category'] as String?) ?? '';
+      return ProductDraft(
+          name: name, suggestedCategory: mapCategory([category]));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Maps a list of category strings to our predefined category name.
+  /// Works for both Open*Facts tags (e.g. 'en:dairy-products') and
+  /// UPC Item DB paths (e.g. 'Electronics > Computers').
   static String? mapCategory(List<String> tags) {
     for (final tag in tags) {
       final lower = tag.toLowerCase();
