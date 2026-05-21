@@ -131,8 +131,9 @@ class _ExpiryBadge extends StatelessWidget {
       label = 'Expires in ${daysLeft}d';
     } else {
       color = Theme.of(context).colorScheme.outline;
-      label = 'Exp ${_fmtShort(DateTime.now().add(Duration(days: daysLeft)))}';
-
+      final d = DateTime.now().add(Duration(days: daysLeft));
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      label = 'Exp ${months[d.month - 1]} ${d.year}';
     }
 
     return Container(
